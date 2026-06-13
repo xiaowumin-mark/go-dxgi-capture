@@ -13,6 +13,8 @@ var (
 	ErrClosed             = errors.New("dxgicap: capturer closed")
 	ErrUnsupported        = errors.New("dxgicap: unsupported")
 	ErrInvalidRegion      = errors.New("dxgicap: invalid region")
+	ErrWindowNotFound     = errors.New("dxgicap: window not found")
+	ErrWindowUnavailable  = errors.New("dxgicap: window unavailable")
 )
 
 type Error struct {

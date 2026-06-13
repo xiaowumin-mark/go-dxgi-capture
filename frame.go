@@ -31,6 +31,10 @@ type Frame struct {
 	Pix        []byte
 
 	AcquiredAt time.Time
+	Timestamp  time.Time
+	Duration   time.Duration
+	Sequence   uint64
+	Repeated   bool
 
 	DirtyRects []image.Rectangle
 	MoveRects  []MoveRect

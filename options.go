@@ -9,6 +9,7 @@ import (
 type Option func(*Options)
 
 type Options struct {
+	Engine          Engine
 	Backend         Backend
 	Cursor          CursorMode
 	Timeout         time.Duration
@@ -25,8 +26,23 @@ const (
 	CursorComposited
 )
 
+type StreamOption func(*StreamOptions)
+
+type StreamOptions struct {
+	MaxFPS      int
+	FramePolicy FramePolicy
+}
+
+type FramePolicy int
+
+const (
+	FrameEventDriven FramePolicy = iota
+	FrameConstantRate
+)
+
 func defaultOptions() Options {
 	return Options{
+		Engine:          EngineAuto,
 		Backend:         BackendAuto,
 		Cursor:          CursorMetadata,
 		Timeout:         100 * time.Millisecond,
@@ -43,6 +59,14 @@ func (o *Options) apply(opts ...Option) {
 }
 
 func (o Options) validateOpen() error {
+	switch o.Engine {
+	case EngineAuto, EngineDXGI:
+	case EngineWGC:
+		return fmt.Errorf("%w: Windows Graphics Capture engine is not implemented", ErrUnsupported)
+	default:
+		return fmt.Errorf("%w: engine %q", ErrUnsupported, o.Engine)
+	}
+
 	switch o.Cursor {
 	case CursorNone, CursorMetadata:
 		return nil
@@ -50,6 +74,12 @@ func (o Options) validateOpen() error {
 		return fmt.Errorf("%w: cursor compositing is not implemented", ErrUnsupported)
 	default:
 		return fmt.Errorf("%w: cursor mode %d", ErrUnsupported, o.Cursor)
+	}
+}
+
+func WithEngine(engine Engine) Option {
+	return func(o *Options) {
+		o.Engine = engine
 	}
 }
 
@@ -86,5 +116,24 @@ func WithRegion(rect image.Rectangle) Option {
 func WithAutoRecover(enabled bool) Option {
 	return func(o *Options) {
 		o.AutoRecover = enabled
+	}
+}
+
+func defaultStreamOptions() StreamOptions {
+	return StreamOptions{
+		MaxFPS:      60,
+		FramePolicy: FrameEventDriven,
+	}
+}
+
+func WithMaxFPS(maxFPS int) StreamOption {
+	return func(o *StreamOptions) {
+		o.MaxFPS = maxFPS
+	}
+}
+
+func WithFramePolicy(policy FramePolicy) StreamOption {
+	return func(o *StreamOptions) {
+		o.FramePolicy = policy
 	}
 }

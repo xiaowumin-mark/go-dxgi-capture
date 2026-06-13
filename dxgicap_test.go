@@ -102,6 +102,73 @@ func TestSnapshotTimeoutCanBeDisabled(t *testing.T) {
 	}
 }
 
+func TestFrameReaderRepeatsLastFrameAtConstantRate(t *testing.T) {
+	session := &scriptedSession{
+		displayV: Display{ID: "test", Bounds: image.Rect(0, 0, 1, 1), Primary: true},
+		results: []scriptedAcquire{
+			{frame: &Frame{
+				Bounds: image.Rect(0, 0, 1, 1),
+				Format: PixelFormatBGRA8,
+				Stride: 4,
+				Pix:    []byte{3, 2, 1, 255},
+			}},
+			{err: ErrTimeout},
+		},
+	}
+	capturer := &Capturer{
+		backend: "test",
+		display: session.display(),
+		options: Options{SnapshotTimeout: time.Second},
+		session: session,
+	}
+	reader := capturer.NewReader(WithMaxFPS(0), WithFramePolicy(FrameConstantRate))
+	defer reader.Close()
+
+	first, err := reader.Next(context.Background())
+	if err != nil {
+		t.Fatalf("first Next returned error: %v", err)
+	}
+	if first.Repeated {
+		t.Fatal("first frame should not be repeated")
+	}
+	if first.Sequence != 1 {
+		t.Fatalf("unexpected first sequence: %d", first.Sequence)
+	}
+
+	second, err := reader.Next(context.Background())
+	if err != nil {
+		t.Fatalf("second Next returned error: %v", err)
+	}
+	if !second.Repeated {
+		t.Fatal("second frame should be repeated")
+	}
+	if second.Sequence != 2 {
+		t.Fatalf("unexpected second sequence: %d", second.Sequence)
+	}
+	if string(second.Pix) != string(first.Pix) {
+		t.Fatalf("repeated pixels changed: got %v want %v", second.Pix, first.Pix)
+	}
+}
+
+func TestWindowDisplayRegionChoosesLargestIntersection(t *testing.T) {
+	window := Window{Bounds: image.Rect(90, 10, 160, 70)}
+	displays := []Display{
+		{ID: "left", Bounds: image.Rect(0, 0, 100, 100)},
+		{ID: "right", Bounds: image.Rect(100, 0, 200, 100)},
+	}
+
+	display, region, ok := windowDisplayRegion(window, displays)
+	if !ok {
+		t.Fatal("expected display match")
+	}
+	if display.ID != "right" {
+		t.Fatalf("unexpected display: %s", display.ID)
+	}
+	if region != image.Rect(0, 10, 60, 70) {
+		t.Fatalf("unexpected region: %v", region)
+	}
+}
+
 func TestLocalizeMetadata(t *testing.T) {
 	region := image.Rect(10, 20, 30, 40)
 

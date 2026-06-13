@@ -23,6 +23,7 @@ type captureSession interface {
 
 type captureTarget struct {
 	displayID DisplayID
+	windowID  WindowID
 	primary   bool
 	region    *image.Rectangle
 }

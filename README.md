@@ -58,6 +58,68 @@ go run ./examples/screenshot -out screenshot.png
 go run -tags dxgicap_cgo ./examples/screenshot -backend cgo -out screenshot.png
 ```
 
+Run the live Ebiten preview example:
+
+```powershell
+go run ./examples/preview
+go run -tags dxgicap_cgo ./examples/preview -backend cgo
+```
+
+The cgo preview command must include `-tags dxgicap_cgo`; otherwise the cgo backend is not compiled into the example.
+
+Preview controls:
+
+- `Tab`: switch between primary display and window preview
+- `Left` / `Right`: select another window
+- `M`: toggle cursor marker
+- `R`: refresh the window list
+- `Esc`: exit
+
+Window preview currently uses DXGI visible-area cropping. It is useful for live preview and API development, but it does not capture occluded or minimized window content. A Windows Graphics Capture backend is the intended next step for true per-window capture.
+
+## Window Capture
+
+Enumerate windows and open a visible-window preview:
+
+```go
+windows, err := dxgicap.Windows(ctx)
+if err != nil {
+	return err
+}
+
+cap, err := dxgicap.OpenWindow(ctx, windows[0].ID,
+	dxgicap.WithEngine(dxgicap.EngineAuto),
+	dxgicap.WithCursor(dxgicap.CursorMetadata),
+)
+if err != nil {
+	return err
+}
+defer cap.Close()
+```
+
+`EngineAuto` currently uses the DXGI visible-area crop path for windows. `EngineWGC` is reserved for the Windows Graphics Capture backend and currently returns `ErrUnsupported`.
+
+## Continuous Frames
+
+Use `FrameReader` when feeding a preview or video encoder:
+
+```go
+reader := cap.NewReader(
+	dxgicap.WithMaxFPS(60),
+	dxgicap.WithFramePolicy(dxgicap.FrameConstantRate),
+)
+defer reader.Close()
+
+for {
+	frame, err := reader.Next(ctx)
+	if err != nil {
+		return err
+	}
+	// frame.Pix is BGRA. frame.Repeated marks a duplicated frame.
+	frame.Close()
+}
+```
+
 ## Backends
 
 Default pure Go backend:
